@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>Jujutsu Kaisen: Idle Sorcery</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-pixel: 'Press Start 2P', cursive;
+            --font-main: 'Roboto Condensed', sans-serif;
+            --color-bg: #0d0c1d;
+            --color-panel: #16152b;
+            --color-border: #3c3a5d;
+            --color-text: #e0e0e0;
+            --color-gold: #FFD700;
+            --color-purple: #8e2de2;
+            --color-cyan: #00bcd4;
+            --color-red: #d32f2f;
+            --color-blue: #1976D2;
+            --color-grey: #9E9E9E;
+            --bottom-bar-height: 70px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { 
+            width: 100%;
+            height: 100%; 
+            overflow: hidden;
+        }
+        body {
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            font-family: var(--font-main);
+            display: flex;
+            user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;
+        }
+        .game-container { display: flex; width: 100%; height: 100%; }
+        .sidebar {
+            width: 250px;
+            background-color: var(--color-panel);
+            border-right: 2px solid var(--color-border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.3s;
+            flex-shrink: 0;
+        }
+        .main-content { 
+            flex-grow: 1; 
+            padding: 20px; 
+            overflow-y: auto;
+            height: 100%;
+        }
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .game-title {
+            font-family: var(--font-pixel);
+            font-size: 16px;
+            text-align: center;
+            color: var(--color-cyan);
+            margin-bottom: 30px;
+            text-shadow: 2px 2px #000;
+        }
+        .player-stats {
+            background: linear-gradient(135deg, #2a284d, #1d1b38);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border: 1px solid var(--color-border);
+            box-shadow: 0 0 10px rgba(0, 188, 212, 0.2);
+        }
+        .stat-line { font-family: var(--font-pixel); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #money-display { color: var(--color-gold); }
+        .menu-button {
+            background: none;
+            border: 2px solid var(--color-border);
+            color: var(--color-text);
+            font-family: var(--font-pixel);
+            font-size: 14px;
+            padding: 15px;
+            margin-bottom: 10px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .menu-button:hover, .menu-button.active {
+            background-color: var(--color-cyan);
+            color: #000;
+            border-color: var(--color-cyan);
+            box-shadow: 0 0 15px var(--color-cyan);
+        }
+        h1 { font-family: var(--font-pixel); color: var(--color-cyan); margin-bottom: 20px; }
+        .panel { background-color: var(--color-panel); border: 1px solid var(--color-border); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        .buy-button {
+            font-family: var(--font-pixel); padding: 10px 20px; cursor: pointer;
+            background-color: var(--color-cyan); color: #000; border: none; transition: all 0.2s;
+        }
+        .buy-button:hover { transform: scale(1.05); box-shadow: 0 0 10px var(--color-cyan); }
+        .buy-button:disabled { background-color: #555; cursor: not-allowed; box-shadow: none; transform: none; }
+        .card {
+            background-color: #2a2a2a; border-radius: 8px; width: 100%;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5); overflow: hidden; position: relative;
+            border: 1px solid var(--color-border); transition: transform 0.2s, box-shadow 0.3s; will-change: transform;
+        }
+        .card:hover { transform: translateY(-5px) scale(1.03); }
+        .card.dragging { opacity: 0.5; transform: scale(0.9); }
+        .card.awakened {
+            box-shadow: 0 0 15px var(--color-gold), 0 0 5px var(--color-purple);
+            border: 1px solid var(--color-gold);
+        }
+        .card-image { width: 100%; height: 180px; object-fit: contain; background-color: #111; pointer-events: none;}
+        .card-info { padding: 10px; }
+        .card-income { font-size: 12px; font-weight: bold; color: var(--color-gold); }
+        .card-name { font-size: 14px; font-weight: bold; text-transform: uppercase; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .card-rarity { position: absolute; top: 8px; right: 8px; padding: 3px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; }
+        .rarity-s { background: var(--color-purple); color: #fff; }
+        .rarity-a { background: var(--color-red); color: #fff; }
+        .rarity-b { background-color: #C9B037; color: #000; }
+        .rarity-c { background: var(--color-blue); color: #fff; }
+        .rarity-d { background: var(--color-grey); color: #000; }
+        .awakened-star { color: var(--color-gold); font-size: 16px; position: absolute; bottom: 5px; right: 8px; text-shadow: 0 0 5px #000; }
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; }
+        .card.unknown { background-color: #000; text-align: center; display: flex; align-items: center; justify-content: center; min-height: 284px; }
+        .card.unknown .card-name { color: #fff; font-family: var(--font-pixel); }
+        .card .card-quantity {
+            position: absolute; top: 5px; left: 5px; background-color: rgba(0,0,0,0.7);
+            color: #fff; border-radius: 50%; width: 24px; height: 24px;
+            display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold;
+        }
+        .rarity-section { margin-bottom: 30px; }
+        .rarity-header { font-family: var(--font-pixel); font-size: 20px; margin-bottom: 15px; padding-bottom: 5px; border-bottom: 2px solid var(--color-border); }
+        .rarity-header-s { color: var(--color-purple); } .rarity-header-a { color: var(--color-red); } .rarity-header-b { color: #C9B037; } .rarity-header-c { color: var(--color-blue); } .rarity-header-d { color: var(--color-grey); }
+        .farm-layout { display: flex; flex-direction: column; }
+        .farm-main { flex: 2; display: flex; flex-direction: column; }
+        .farm-inventory { flex: 1; background: #111; border: 1px solid var(--color-border); overflow-y: auto; padding: 10px; }
+        .farm-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .farm-slot { height: 290px; border: 2px dashed var(--color-border); border-radius: 8px; transition: background-color 0.2s; position: relative; }
+        .farm-slot.drag-over { background-color: #333; }
+        .farm-slot.special { border-style: solid; border-color: var(--color-cyan); box-shadow: 0 0 15px var(--color-cyan); }
+        .farm-slot .card { width: 100%; height: 100%; }
+        .despertar-layout { display: flex; flex-direction: column; }
+        .despertar-ritual { flex: 2; }
+        .despertar-inventory { flex: 1; background: #111; border: 1px solid var(--color-border); overflow-y: auto; padding: 10px; }
+        #ritual-slot { height: 290px; border: 2px dashed var(--color-purple); border-radius: 8px; margin-bottom: 15px; box-shadow: 0 0 15px var(--color-purple); display:flex; align-items:center; justify-content:center; }
+        #ritual-slot .card { max-width: 160px; height: 284px; }
+        #awaken-cost { color: var(--color-text); margin-top: 10px; }
+        
+        .card-reveal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.9); z-index: 1000;
+            display: none; align-items: center; justify-content: center;
+            flex-direction: column; cursor: pointer; transition: box-shadow 0.5s;
+        }
+        .card-reveal-overlay.active { display: flex; }
+        .card-reveal-overlay.rarity-glow-s { box-shadow: inset 0 0 100px var(--color-purple); }
+        .card-reveal-overlay.rarity-glow-a { box-shadow: inset 0 0 100px var(--color-red); }
+        .card-reveal-overlay.rarity-glow-b { box-shadow: inset 0 0 100px #C9B037; }
+        .card-reveal-overlay.rarity-glow-c { box-shadow: inset 0 0 100px var(--color-blue); }
+        .card-reveal-overlay.rarity-glow-d { box-shadow: inset 0 0 100px var(--color-grey); }
+        .revealed-card-container { animation: cardEnter 0.5s forwards; }
+        @keyframes cardEnter { from { transform: scale(0.2) rotate(-20deg) translateY(100px); opacity: 0; } to { transform: scale(1.2) rotate(0deg) translateY(0); opacity: 1; } }
+        .reveal-info { margin-top: 20px; color: #fff; font-family: var(--font-pixel); text-shadow: 2px 2px #000;}
+        .awakening-flash {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2000;
+            background-color: var(--color-purple); animation: flash 0.5s forwards; pointer-events: none;
+        }
+        @keyframes flash { from { opacity: 0.7; } to { opacity: 0; } }
+
+        /* Market Banner Styles */
+        .market-banner {
+            border: 2px solid var(--color-cyan);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, rgba(0, 188, 212, 0.1), rgba(142, 45, 226, 0.1));
+            box-shadow: 0 0 15px rgba(0, 188, 212, 0.3);
+            text-align: center;
+        }
+        .market-banner.premium {
+            border-color: var(--color-purple);
+            background: linear-gradient(45deg, rgba(142, 45, 226, 0.2), rgba(255, 215, 0, 0.1));
+            box-shadow: 0 0 15px rgba(142, 45, 226, 0.4);
+        }
+        .market-banner h3 {
+            font-family: var(--font-pixel);
+            margin-bottom: 15px;
+        }
+        .banner-card-grid {
+            display: grid;
+            gap: 10px;
+            margin-bottom: 15px;
+            justify-content: center;
+        }
+        .common-grid {
+            grid-template-columns: repeat(6, 1fr);
+        }
+        .premium-grid {
+            grid-template-columns: repeat(9, 1fr);
+        }
+
+        .banner-card {
+            width: 70px;
+            height: 120px;
+            background-color: #111;
+            border-radius: 5px;
+            overflow: hidden;
+            position: relative;
+            border: 1px solid var(--color-border);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+        .banner-card-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center top;
+        }
+        .banner-card-rarity {
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            font-size: 8px;
+            padding: 2px 4px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .banner-timer {
+            font-family: var(--font-pixel);
+            font-size: 12px;
+            margin-top: 10px;
+            color: var(--color-cyan);
+        }
+        .premium .banner-timer {
+            color: var(--color-purple);
+        }
+
+        @media (max-width: 1024px) {
+            .farm-layout, .despertar-layout {
+                flex-direction: column;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            html, body {
+                overflow: hidden;
+            }
+            .game-container { 
+                flex-direction: column-reverse; 
+                height: 100%;
+            }
+            .sidebar {
+                width: 100%; 
+                height: var(--bottom-bar-height); 
+                flex-direction: row; 
+                justify-content: space-around;
+                align-items: center; 
+                padding: 5px; 
+                border-right: none; 
+                border-top: 2px solid var(--color-border);
+                flex-shrink: 0;
+            }
+            .main-content {
+                height: calc(100% - var(--bottom-bar-height));
+                padding: 10px;
+                padding-bottom: 20px;
+            }
+            .game-title, .player-stats { display: none; }
+            .menu-button { 
+                font-size: 10px; 
+                padding: 8px 5px; 
+                margin: 0 2px;
+                flex: 1; 
+                text-align: center; 
+                height: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            
+            .farm-layout, .despertar-layout { height: auto; }
+            .farm-inventory, .despertar-inventory { max-height: 250px; }
+            h1 { font-size: 20px; }
+            .panel { padding: 15px; }
+            .card-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+            .farm-slots { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+            .farm-slot, #ritual-slot { height: 240px; }
+            #ritual-slot .card { height: 234px; }
+            .card-image { height: 140px; }
+
+            /* Banner mobile adjustments */
+            .banner-card { width: 50px; height: 85px; }
+            .common-grid { grid-template-columns: repeat(6, 1fr); }
+            .premium-grid { grid-template-columns: repeat(5, 1fr); } /* Break into two rows */
+        }
+
+        @media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
+            :root {
+                --bottom-bar-height: 50px;
+            }
+            .menu-button { font-size: 9px; padding: 5px; }
+            h1 { font-size: 16px; margin-bottom: 10px;}
+            .panel { padding: 10px; margin-bottom: 10px; }
+            .main-content { padding: 10px; }
+
+            .farm-layout, .despertar-layout {
+                flex-direction: row;
+                height: calc(100% - 60px);
+            }
+            .farm-main, .despertar-ritual {
+                overflow-y: auto;
+            }
+            .farm-inventory, .despertar-inventory {
+                max-height: none;
+                height: 100%;
+            }
+            .card-grid, .farm-slots { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+            .farm-slot, #ritual-slot { height: 210px; }
+            #ritual-slot .card { height: 204px; }
+            .card-image { height: 120px; }
+        }
+    </style>
+    <!-- ERRO 1 CORRIGIDO: Removida a barra inicial de "/index.css" -->
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+    <div class="game-container">
+        <aside class="sidebar">
+            <h2 class="game-title">JJK: Idle Sorcery</h2>
+            <div class="player-stats">
+                <div class="stat-line" id="money-display">¥ 0.00</div>
+            </div>
+            <button class="menu-button active" data-page="home">Home</button>
+            <button class="menu-button" data-page="mercado">Mercado</button>
+            <button class="menu-button" data-page="inventario">Inventário</button>
+            <button class="menu-button" data-page="catalogo">Catálogo</button>
+            <button class="menu-button" data-page="farm">Farm</button>
+            <button class="menu-button" data-page="despertar">Despertar</button>
+        </aside>
+        <main class="main-content">
+            <div id="home" class="page active">
+                <h1>JJK: Idle Sorcery</h1>
+                <div class="panel">
+                    <h3>Tempo de Jogo</h3>
+                    <p id="playtime-display">00:00:00</p>
+                </div>
+                <div class="panel">
+                    <h3>Resetar Jogo</h3>
+                    <p>Atenção: Isso apagará todo o seu progresso permanentemente.</p>
+                    <button id="reset-game-button" class="buy-button" style="background-color: var(--color-red); color: white; margin-top: 10px;">RESETAR</button>
+                </div>
+            </div>
+            <div id="mercado" class="page">
+                <h1>Mercado de Feitiçaria</h1>
+                <div class="market-banner">
+                    <h3>Pacote Padrão</h3>
+                    <div id="common-banner-grid" class="banner-card-grid common-grid"></div>
+                    <button class="buy-button" id="buy-common-pack">Comprar (2 Cartas) - ¥ 250,00</button>
+                    <p id="common-banner-timer" class="banner-timer">Nova Rotação em: 05:00</p>
+                </div>
+                <div class="market-banner premium">
+                    <h3>Pacote Premium</h3>
+                    <div id="premium-banner-grid" class="banner-card-grid premium-grid"></div>
+                    <button class="buy-button" id="buy-premium-pack">Comprar (3 Cartas) - ¥ 1.200,00</button>
+                    <p id="premium-banner-timer" class="banner-timer">Nova Rotação em: 05:00</p>
+                </div>
+            </div>
+            <div id="inventario" class="page">
+                <h1>Inventário</h1>
+                <div class="panel">
+                    <div id="inventory-grid" class="card-grid"></div>
+                </div>
+            </div>
+            <div id="catalogo" class="page">
+                <h1>Catálogo de Cartas</h1>
+                <div id="catalog-content"></div>
+            </div>
+            <div id="farm" class="page">
+                <h1>Farm de Energia Amaldiçoada</h1>
+                <div class="panel" style="text-align:center;">
+                    <h3 id="income-display" style="font-family: var(--font-pixel); font-size: 20px; color: var(--color-gold);">¥ 0,00 /s</h3>
+                </div>
+                <div class="farm-layout">
+                    <div class="farm-main">
+                        <div class="panel">
+                            <h2>Slots de Farm</h2>
+                            <div id="farm-slots" class="farm-slots"></div>
+                        </div>
+                        <div class="panel">
+                             <h2>Upgrades</h2>
+                             <p>Custo para novo slot: <span id="slot-upgrade-cost">¥ 500,00</span></p>
+                            <button class="buy-button" id="buy-slot-button">Comprar +1 Slot</button>
+                        </div>
+                    </div>
+                    <div class="farm-inventory">
+                        <h3>Inventário</h3>
+                        <div id="farm-inventory-grid" class="card-grid"></div>
+                    </div>
+                </div>
+            </div>
+             <div id="despertar" class="page">
+                <h1>Ritual de Despertar</h1>
+                <div class="despertar-layout">
+                    <div class="despertar-ritual">
+                        <div class="panel">
+                            <h2>Sacrifique 10 Cópias</h2>
+                            <p>Arraste uma carta do inventário para o slot. A carta despertada terá um bônus de 2.75x no lucro.</p>
+                            <div id="ritual-slot" class="farm-slot"></div>
+                            <button class="buy-button" id="awaken-button" disabled>Despertar</button>
+                            <p id="awaken-cost"></p>
+                        </div>
+                    </div>
+                    <div class="despertar-inventory">
+                        <h3>Cartas Elegíveis (x10+)</h3>
+                        <div id="awaken-inventory-grid" class="card-grid"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <div id="card-reveal-overlay" class="card-reveal-overlay">
+        <div id="revealed-card-container" class="revealed-card-container"></div>
+        <p id="reveal-info" class="reveal-info"></p>
+    </div>
+    
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const ALL_CHARACTERS = [
+            // S Tier
+            { id: "gojo", name: "Satoru Gojo", rarity: "S", folder: "S", incomeRange: [1500, 2500] },
+            { id: "sukuna", name: "Ryomen Sukuna", rarity: "S", folder: "S", incomeRange: [1500, 2500] },
+            // A Tier
+            { id: "yuta", name: "Yuta Okkotsu", rarity: "A", folder: "A", incomeRange: [450, 700] },
+            { id: "geto", name: "Suguru Geto", rarity: "A", folder: "A", incomeRange: [450, 700] },
+            { id: "mahito", name: "Mahito", rarity: "A", folder: "A", incomeRange: [420, 650] },
+            { id: "nanami", name: "Kento Nanami", rarity: "A", folder: "A", incomeRange: [400, 600] },
+            // B Tier
+            { id: "megumi", name: "Megumi Fushiguro", rarity: "B", folder: "B", incomeRange: [90, 150] },
+            { id: "yuji", name: "Yuji Itadori", rarity: "B", folder: "B", incomeRange: [90, 150] },
+            { id: "aoi", name: "Aoi Todo", rarity: "B", folder: "B", incomeRange: [85, 140] },
+            { id: "maki", name: "Maki Zenin", rarity: "B", folder: "B", incomeRange: [80, 130] },
+            { id: "inumaki", name: "Toge Inumaki", rarity: "B", folder: "B", incomeRange: [80, 130] },
+            // C Tier
+            { id: "nobara", name: "Nobara Kugisaki", rarity: "C", folder: "C", incomeRange: [20, 35] },
+            { id: "panda", name: "Panda", rarity: "C", folder: "C", incomeRange: [18, 32] },
+            { id: "miwa", name: "Kasumi Miwa", rarity: "C", folder: "C", incomeRange: [15, 30] },
+            { id: "mechamaru", name: "Mechamaru", rarity: "C", folder: "C", incomeRange: [15, 30] }, 
+
+{ id: "kechizu", name: "Kechizu", rarity: "C", folder: "C", incomeRange: [15, 30] },
+
+{ id: "eso", name: "Eso", rarity: "C", folder: "C", incomeRange: [15, 35] },
+
+            { id: "kamo", name: "Noritoshi Kamo", rarity: "C", folder: "C", incomeRange: [15, 30] },
+            // D Tier
+            { id: "mai", name: "Mai Zenin", rarity: "D", folder: "D", incomeRange: [3, 8] },
+            { id: "momo", name: "Momo Nishimiya", rarity: "D", folder: "D", incomeRange: [3, 8] },
+            { id: "junpei", name: "Junpei Yoshino", rarity: "D", folder: "D", incomeRange: [2, 7] },
+            { id: "ijichi", name: "Kiyotaka Ijichi", rarity: "D", folder: "D", incomeRange: [2, 7] },
+	{ id: "ozawa", name: "Ozawa", rarity: "D", folder: "D", incomeRange: [2, 7] },
+{ id: "akari", name: "Akari", rarity: "D", folder: "D", incomeRange: [2, 7] },
+{ id: "yaga", name: "Yaga", rarity: "D", folder: "D", incomeRange: [2, 10] },
+        ];
+        
+        let player = {};
+        const rarityOrder = { 'S': 1, 'A': 2, 'B': 3, 'C': 4, 'D': 5 };
+        const AWAKEN_MULTIPLIER = 2.75;
+        const AWAKEN_COST_MULTIPLIER = 5000;
+        const SLOT_COST_BASE = 500;
+        const SLOT_COST_MULTIPLIER = 1.8;
+        const BANNER_ROTATION_TIME = 300; // 5 minutes in seconds
+
+        const PACK_COSTS = { common: 500, premium: 2500 };
+        const PACK_ODDS = { 
+            common: { S: 0.05, A: 0.5, B: 5, C: 25 }, 
+            premium: { S: 0.2, A: 2.5, B: 15, C: 40 } 
+        };
+
+        const getEl = (id) => document.getElementById(id);
+        const moneyDisplay = getEl('money-display');
+        const incomeDisplay = getEl('income-display');
+        const playtimeDisplay = getEl('playtime-display');
+        const menuButtons = document.querySelectorAll('.menu-button');
+        const pages = document.querySelectorAll('.page');
+        const revealOverlay = getEl('card-reveal-overlay');
+        const ritualSlot = getEl('ritual-slot');
+        const awakenButton = getEl('awaken-button');
+        const awakenCostDisplay = getEl('awaken-cost');
+
+        const formatMoney = (amount) => `¥ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        const getCardById = (id) => ALL_CHARACTERS.find(c => c.id === id);
+
+        function initializeNewGame() {
+            player = {
+                money: 850,
+                playTime: 0,
+                inventory: {},
+                discoveredCards: {},
+                cardIncomes: {},
+                farmSlots: Array(2).fill(null),
+                upgrades: { slots: 2 },
+                awakened: {},
+                bannerRotation: {
+                    common: { cards: [], timeLeft: BANNER_ROTATION_TIME },
+                    premium: { cards: [], timeLeft: BANNER_ROTATION_TIME }
+                }
+            };
+            ALL_CHARACTERS.forEach(char => {
+                player.cardIncomes[char.id] = parseFloat((Math.random() * (char.incomeRange[1] - char.incomeRange[0]) + char.incomeRange[0]).toFixed(2));
+            });
+            generateBannerCards('common');
+            generateBannerCards('premium');
+        }
+        
+        function saveGame() { 
+            try {
+                localStorage.setItem('jujutsuIdleSave_v2', JSON.stringify(player));
+            } catch (e) {
+                console.error("Could not save game:", e);
+            }
+        }
+        
+        function loadGame() {
+            const savedGame = localStorage.getItem('jujutsuIdleSave_v2');
+            if (savedGame) {
+                player = JSON.parse(savedGame);
+                // Ensure new properties exist
+                if (!player.bannerRotation) {
+                    player.bannerRotation = {
+                        common: { cards: [], timeLeft: BANNER_ROTATION_TIME },
+                        premium: { cards: [], timeLeft: BANNER_ROTATION_TIME }
+                    };
+                    generateBannerCards('common');
+                    generateBannerCards('premium');
+                }
+            } else {
+                initializeNewGame();
+            }
+        }
+        
+        function calculateTotalIncome() {
+            return player.farmSlots.reduce((total, cardId, index) => {
+                if(cardId){
+                    let cardIncome = player.cardIncomes[cardId] * (player.awakened[cardId] ? AWAKEN_MULTIPLIER : 1);
+                    if(index === 8) cardIncome *= 1.5; // Special slot bonus
+                    return total + cardIncome;
+                }
+                return total;
+            }, 0);
+        }
+
+        function updateAllUI() {
+            moneyDisplay.textContent = formatMoney(player.money);
+            incomeDisplay.textContent = `${formatMoney(calculateTotalIncome())} /s`;
+            
+            const hours = Math.floor(player.playTime / 3600).toString().padStart(2, '0');
+            const minutes = Math.floor((player.playTime % 3600) / 60).toString().padStart(2, '0');
+            const seconds = (player.playTime % 60).toString().padStart(2, '0');
+            playtimeDisplay.textContent = `${hours}:${minutes}:${seconds}`;
+
+            const activePageId = document.querySelector('.page.active')?.id;
+            if(!activePageId) return;
+
+            if(activePageId === 'inventario') updateInventoryUI();
+            if(activePageId === 'catalogo') updateCatalogUI();
+            if(activePageId === 'farm') updateFarmUI();
+            if(activePageId === 'despertar') updateAwakeningUI();
+            if(activePageId === 'mercado') updateMarketUI();
+        }
+        
+        function createCardElement(cardId, options = {}) {
+            const cardData = getCardById(cardId);
+            const cardEl = document.createElement('div');
+            cardEl.className = 'card';
+            cardEl.dataset.cardId = cardData.id;
+
+            if (player.awakened[cardData.id]) cardEl.classList.add('awakened');
+
+            let quantityHTML = (options.showQuantity && player.inventory[cardId] > 0) ? `<div class="card-quantity">x${player.inventory[cardId]}</div>` : '';
+            let awakenedHTML = player.awakened[cardId] ? `<div class="awakened-star">★</div>` : '';
+            let income = player.cardIncomes[cardData.id] * (player.awakened[cardData.id] ? AWAKEN_MULTIPLIER : 1);
+
+            cardEl.innerHTML = `
+                ${quantityHTML}
+                <div class="card-rarity rarity-${cardData.rarity.toLowerCase()}">${cardData.rarity}</div>
+                <!-- ERRO 3 CORRIGIDO: Removido o "public/" do caminho da imagem -->
+                <img class="card-image" src="${cardData.folder}/${cardData.id}.png" alt="${cardData.name}" onerror="this.style.display='none'">
+                <div class="card-info">
+                    <div class="card-income">${formatMoney(income)} /s</div>
+                    <div class="card-name">${cardData.name}</div>
+                </div>
+                ${awakenedHTML}
+            `;
+            return cardEl;
+        }
+
+        const sortCards = (cardIdA, cardIdB) => rarityOrder[getCardById(cardIdA).rarity] - rarityOrder[getCardById(cardIdB).rarity];
+        
+        function updateGrid(gridId, cardIds, options) {
+            const grid = getEl(gridId);
+            grid.innerHTML = '';
+            cardIds.forEach(cardId => {
+                const cardEl = createCardElement(cardId, options);
+                if(options.draggable) cardEl.draggable = true;
+                grid.appendChild(cardEl);
+            });
+        }
+
+        function updateInventoryUI() {
+            const inventoryCards = Object.keys(player.inventory).filter(id => player.inventory[id] > 0).sort(sortCards);
+            updateGrid('inventory-grid', inventoryCards, { showQuantity: true });
+        }
+
+        function updateCatalogUI() {
+            const content = getEl('catalog-content');
+            content.innerHTML = '';
+            ['S', 'A', 'B', 'C', 'D'].forEach(rarity => {
+                const section = document.createElement('div');
+                section.className = 'rarity-section';
+                section.innerHTML = `<h2 class="rarity-header rarity-header-${rarity.toLowerCase()}">Raridade ${rarity}</h2>`;
+                const grid = document.createElement('div');
+                grid.className = 'card-grid';
+                ALL_CHARACTERS.filter(c => c.rarity === rarity).forEach(char => {
+                    const cardEl = player.discoveredCards[char.id] 
+                        ? createCardElement(char.id) 
+                        : Object.assign(document.createElement('div'), { 
+                            className: 'card unknown', 
+                            innerHTML: `<div class="card-name">???</div>` 
+                        });
+                    grid.appendChild(cardEl);
+                });
+                section.appendChild(grid);
+                content.appendChild(section);
+            });
+        }
+        
+        function updateFarmUI() {
+            const farmSlotsContainer = getEl('farm-slots');
+            farmSlotsContainer.innerHTML = '';
+            for(let i = 0; i < player.upgrades.slots; i++){
+                const slot = document.createElement('div');
+                slot.className = 'farm-slot';
+                if(i === 8) slot.classList.add('special');
+                slot.dataset.slotIndex = i;
+                if (player.farmSlots[i]) {
+                    const cardEl = createCardElement(player.farmSlots[i]);
+                    cardEl.draggable = true;
+                    cardEl.dataset.source = 'slot';
+                    cardEl.dataset.sourceIndex = i;
+                    slot.appendChild(cardEl);
+                }
+                farmSlotsContainer.appendChild(slot);
+            }
+            
+            const farmInventoryCards = Object.keys(player.inventory).filter(id => player.inventory[id] > 0).sort(sortCards);
+            const inventoryGrid = getEl('farm-inventory-grid');
+            inventoryGrid.innerHTML = '';
+            farmInventoryCards.forEach(cardId => {
+                const cardEl = createCardElement(cardId, { showQuantity: true });
+                cardEl.draggable = true;
+                cardEl.dataset.source = 'inventory';
+                inventoryGrid.appendChild(cardEl);
+            });
+            
+            const cost = SLOT_COST_BASE * Math.pow(SLOT_COST_MULTIPLIER, player.upgrades.slots - 2);
+            getEl('slot-upgrade-cost').textContent = formatMoney(cost);
+            getEl('buy-slot-button').disabled = player.upgrades.slots >= 9;
+        }
+
+        function updateAwakeningUI() {
+            const eligibleCards = Object.keys(player.inventory).filter(id => player.inventory[id] >= 10 && !player.awakened[id]).sort(sortCards);
+            const grid = getEl('awaken-inventory-grid');
+            grid.innerHTML = '';
+            eligibleCards.forEach(cardId => {
+                const cardEl = createCardElement(cardId, {showQuantity: true});
+                cardEl.draggable = true;
+                grid.appendChild(cardEl);
+            });
+
+            const cardInSlot = ritualSlot.querySelector('.card');
+            if (cardInSlot) {
+                const cardId = cardInSlot.dataset.cardId;
+                const cost = player.cardIncomes[cardId] * AWAKEN_COST_MULTIPLIER;
+                awakenCostDisplay.textContent = `Custo: ${formatMoney(cost)}`;
+                awakenButton.disabled = player.money < cost;
+            } else {
+                awakenCostDisplay.textContent = '';
+                awakenButton.disabled = true;
+            }
+        }
+
+        function updateMarketUI() {
+            updateBannerGrid('common');
+            updateBannerGrid('premium');
+        }
+        
+        function pullCard(packType) {
+            const rand = Math.random() * 100;
+            const odds = PACK_ODDS[packType];
+            let rarity = 'D';
+            if (rand < odds.S) rarity = 'S';
+            else if (rand < odds.A) rarity = 'A';
+            else if (rand < odds.B) rarity = 'B';
+            else if (rand < odds.C) rarity = 'C';
+            
+            const possibleCards = ALL_CHARACTERS.filter(c => c.rarity === rarity);
+            return possibleCards[Math.floor(Math.random() * possibleCards.length)];
+        }
+        
+        let skipReveal = false;
+        revealOverlay.addEventListener('click', () => { skipReveal = true; });
+        async function showCardReveal(pulledCards) {
+            skipReveal = false;
+            revealOverlay.classList.add('active');
+            for (let i = 0; i < pulledCards.length; i++) {
+                const cardData = pulledCards[i];
+                revealOverlay.className = `card-reveal-overlay active rarity-glow-${cardData.rarity.toLowerCase()}`;
+                getEl('reveal-info').textContent = `Carta ${i + 1} de ${pulledCards.length}`;
+                const revealContainer = getEl('revealed-card-container');
+                revealContainer.innerHTML = '';
+                revealContainer.appendChild(createCardElement(cardData.id));
+                
+                let delay = 2000;
+                while(delay > 0 && !skipReveal){
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                    delay -= 100;
+                }
+                skipReveal = false;
+            }
+            revealOverlay.classList.remove('active');
+            revealOverlay.className = 'card-reveal-overlay';
+        }
+        
+        let draggedElement = null;
+        function setupDragAndDrop() {
+            document.addEventListener('dragstart', e => {
+                if (e.target.classList.contains('card')) {
+                    draggedElement = e.target;
+                    setTimeout(() => e.target.classList.add('dragging'), 0);
+                }
+            });
+
+            document.addEventListener('dragend', e => {
+                if(draggedElement) {
+                    draggedElement.classList.remove('dragging');
+                    draggedElement = null;
+                }
+                document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            });
+
+            document.addEventListener('dragover', e => {
+                e.preventDefault();
+                const targetSlot = e.target.closest('.farm-slot');
+                if (targetSlot) {
+                    document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+                    targetSlot.classList.add('drag-over');
+                }
+            });
+
+            document.addEventListener('dragleave', e => {
+                if (e.target.classList.contains('farm-slot')) {
+                    e.target.classList.remove('drag-over');
+                }
+            });
+
+            document.addEventListener('drop', e => {
+                e.preventDefault();
+                document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+                if (!draggedElement) return;
+
+                const targetSlot = e.target.closest('.farm-slot');
+                const fromInventory = draggedElement.dataset.source === 'inventory';
+                const fromSlot = draggedElement.dataset.source === 'slot';
+                const cardId = draggedElement.dataset.cardId;
+
+                if (targetSlot && targetSlot.closest('#farm-slots')) {
+                    const targetIndex = parseInt(targetSlot.dataset.slotIndex);
+                    
+                    if (fromInventory && player.farmSlots[targetIndex] === null) {
+                        player.inventory[cardId]--;
+                        player.farmSlots[targetIndex] = cardId;
+                    } else if (fromSlot) {
+                        const sourceIndex = parseInt(draggedElement.dataset.sourceIndex);
+                        [player.farmSlots[sourceIndex], player.farmSlots[targetIndex]] = [player.farmSlots[targetIndex], player.farmSlots[sourceIndex]];
+                    }
+                    updateFarmUI();
+                } 
+                else if (fromSlot && e.target.closest('#farm-inventory-grid')) {
+                    const sourceIndex = parseInt(draggedElement.dataset.sourceIndex);
+                    player.inventory[cardId]++;
+                    player.farmSlots[sourceIndex] = null;
+                    updateFarmUI();
+                }
+                else if (e.target.closest('#ritual-slot')) {
+                    if (player.inventory[cardId] >= 10 && !player.awakened[cardId]) {
+                        ritualSlot.innerHTML = '';
+                        ritualSlot.appendChild(createCardElement(cardId));
+                        updateAwakeningUI();
+                    }
+                }
+                else if (draggedElement.parentElement === ritualSlot && !e.target.closest('#ritual-slot')) {
+                    ritualSlot.innerHTML = '';
+                    updateAwakeningUI();
+                }
+                updateAllUI();
+            });
+        }
+        
+        menuButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                menuButtons.forEach(btn => btn.classList.remove('active'));
+                pages.forEach(page => page.classList.remove('active'));
+                button.classList.add('active');
+                getEl(button.dataset.page).classList.add('active');
+                updateAllUI();
+            });
+        });
+
+        const buyPack = async (type) => {
+            const cost = PACK_COSTS[type];
+            const amount = type === 'common' ? 2 : 3;
+            if (player.money >= cost) {
+                player.money -= cost;
+                const pulledCards = Array.from({length: amount}, () => pullCard(type));
+                await showCardReveal(pulledCards);
+                pulledCards.forEach(card => {
+                    player.inventory[card.id] = (player.inventory[card.id] || 0) + 1;
+                    player.discoveredCards[card.id] = true;
+                });
+                updateAllUI();
+            }
+        };
+
+        getEl('buy-common-pack').addEventListener('click', () => buyPack('common'));
+        getEl('buy-premium-pack').addEventListener('click', () => buyPack('premium'));
+
+        getEl('buy-slot-button').addEventListener('click', () => {
+            const cost = SLOT_COST_BASE * Math.pow(SLOT_COST_MULTIPLIER, player.upgrades.slots - 2);
+            if(player.money >= cost && player.upgrades.slots < 9) {
+                player.money -= cost;
+                player.upgrades.slots++;
+                player.farmSlots.push(null);
+                updateFarmUI();
+                updateAllUI();
+            }
+        });
+        
+        function showAwakeningAnimation() {
+            const flash = document.createElement('div');
+            flash.className = 'awakening-flash';
+            document.body.appendChild(flash);
+            setTimeout(() => document.body.removeChild(flash), 500);
+        }
+
+        awakenButton.addEventListener('click', () => {
+            const cardInSlot = ritualSlot.querySelector('.card');
+            if(!cardInSlot) return;
+
+            const cardId = cardInSlot.dataset.cardId;
+            const cost = player.cardIncomes[cardId] * AWAKEN_COST_MULTIPLIER;
+
+            if (player.money >= cost && player.inventory[cardId] >= 10 && !player.awakened[cardId]) {
+                player.money -= cost;
+                player.inventory[cardId] -= 10;
+                player.awakened[cardId] = true;
+                
+                showAwakeningAnimation();
+
+                ritualSlot.innerHTML = '';
+                updateAwakeningUI();
+                updateAllUI();
+            }
+        });
+
+        getEl('reset-game-button').addEventListener('click', () => {
+            if(confirm("Você tem certeza? Todo o seu progresso será perdido!")) {
+                localStorage.removeItem('jujutsuIdleSave_v2');
+                location.reload();
+            }
+        });
+
+        // --- Banner Logic ---
+        function generateBannerCards(type) {
+            const cardCounts = type === 'common' 
+                ? { D: 2, C: 2, B: 1, A: 1 } 
+                : { D: 3, C: 2, B: 2, A: 1, S: 1 };
+            
+            const bannerCards = [];
+            for (const [rarity, count] of Object.entries(cardCounts)) {
+                const possibleCards = ALL_CHARACTERS.filter(c => c.rarity === rarity);
+                for (let i = 0; i < count; i++) {
+                    bannerCards.push(possibleCards[Math.floor(Math.random() * possibleCards.length)]);
+                }
+            }
+            player.bannerRotation[type].cards = bannerCards.map(c => c.id);
+        }
+
+        function updateBannerGrid(type) {
+            const grid = getEl(`${type}-banner-grid`);
+            if (!grid) return;
+            grid.innerHTML = '';
+            player.bannerRotation[type].cards.forEach(cardId => {
+                const cardData = getCardById(cardId);
+                const bannerCard = document.createElement('div');
+                bannerCard.className = 'banner-card';
+                bannerCard.innerHTML = `
+                    <!-- ERRO 3 CORRIGIDO: Removido o "public/" do caminho da imagem -->
+                    <img src="${cardData.folder}/${cardData.id}.png" class="banner-card-img" alt="${cardData.name}" onerror="this.style.display='none'"/>
+                    <div class="banner-card-rarity rarity-${cardData.rarity.toLowerCase()}">${cardData.rarity}</div>
+                `;
+                grid.appendChild(bannerCard);
+            });
+        }
+        
+        function updateBannerTimers() {
+            ['common', 'premium'].forEach(type => {
+                const banner = player.bannerRotation[type];
+                banner.timeLeft--;
+                if(banner.timeLeft <= 0) {
+                    banner.timeLeft = BANNER_ROTATION_TIME;
+                    generateBannerCards(type);
+                    if (document.querySelector('.page.active')?.id === 'mercado') {
+                         updateBannerGrid(type);
+                    }
+                }
+                const minutes = Math.floor(banner.timeLeft / 60).toString().padStart(2, '0');
+                const seconds = (banner.timeLeft % 60).toString().padStart(2, '0');
+                const timerEl = getEl(`${type}-banner-timer`);
+                if(timerEl) timerEl.textContent = `Nova Rotação em: ${minutes}:${seconds}`;
+            });
+        }
+
+        // --- Game Loop ---
+        loadGame();
+        setupDragAndDrop();
+        updateAllUI();
+
+        setInterval(() => {
+            player.money += calculateTotalIncome();
+            player.playTime++;
+            updateBannerTimers();
+            updateAllUI();
+        }, 1000);
+
+        setInterval(saveGame, 5000);
+    });
+    </script>
+    <!-- ERRO 2 CORRIGIDO: Removida a linha que tentava carregar um arquivo .tsx -->
+</body>
+</html>
